@@ -1,0 +1,41 @@
+# Copy this file to application.properties and fill in your local/production credentials.
+server.port=8080
+spring.application.name=famora-backend
+
+# MySQL 8 Database
+spring.datasource.url=jdbc:mysql://localhost:3306/famora_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata
+spring.datasource.username=root
+spring.datasource.password=YOUR_MYSQL_PASSWORD
+spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
+
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=false
+spring.jpa.open-in-view=false
+
+# File Upload
+spring.servlet.multipart.max-file-size=5MB
+spring.servlet.multipart.max-request-size=10MB
+famora.upload.dir=./uploads
+
+# JWT Secret (Base64-encoded, minimum 256 bits)
+famora.jwt.secret=REPLACE_WITH_SECURE_RANDOM_BASE64_KEY
+famora.jwt.expiration-ms=86400000
+famora.jwt.remember-expiration-ms=2592000000
+
+# CORS
+famora.cors.allowed-origins=http://localhost:5173
+
+# Optional AI API (OpenAI-compatible). Leave blank for smart built-in analytics fallback.
+famora.ai.api-url=https://api.openai.com/v1/chat/completions
+famora.ai.api-key=
+famora.ai.model=gpt-4o-mini
+
+# Optional Google OAuth Client ID
+famora.oauth.google.client-id=
+
+# Demo Seed
+famora.seed.demo=true
+
+# Swagger
+springdoc.swagger-ui.path=/swagger-ui.html
+springdoc.api-docs.path=/v3/api-docs
