@@ -54,9 +54,35 @@ export default function DashboardPage() {
   };
 
   const monthLabel = new Date(year, month - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-  const kpis = data?.kpis || {};
+  const kpis = data?.kpis || {
+    totalFamilyBalance: data?.totalFamilyBalance ?? 0,
+    monthlyIncome: data?.monthlyIncome ?? 0,
+    monthlyExpenses: data?.monthlyExpenses ?? 0,
+    availableBalance: data?.availableBalance ?? 0,
+    totalSavings: data?.totalSavings ?? 0,
+    budgetLimit: data?.monthlyBudget ?? 0,
+    budgetUtilization: data?.budgetUtilization ?? 0,
+    healthScore: data?.financialHealthScore ?? 0,
+    healthLabel: data?.financialHealthLabel || 'Fair',
+    savingsRate: data?.savingsRate ?? 0,
+    netWorth: data?.netWorth ?? 0,
+  };
+  const budgetList = data?.budgetProgress || data?.budgets || [];
+  const categoryList = (data?.categoryBreakdown || []).map((c) => ({
+    ...c,
+    amount: c.amount ?? c.value ?? 0,
+    percentage: c.percentage ?? c.percent ?? 0,
+  }));
+  const trendList = (data?.monthlyTrend || []).map((t) => ({
+    ...t,
+    label: t.label || t.month,
+  }));
+  const heatList = (data?.spendingHeatmap || []).map((h, i) => ({
+    ...h,
+    day: h.day ?? (h.date ? Number(h.date.slice(-2)) : i + 1),
+  }));
 
-  const heatMax = Math.max(1, ...(data?.spendingHeatmap || []).map((h) => Number(h.amount || 0)));
+  const heatMax = Math.max(1, ...heatList.map((h) => Number(h.amount || 0)));
 
   return (
     <div>
@@ -178,7 +204,7 @@ export default function DashboardPage() {
               </div>
               <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={data?.monthlyTrend || []}>
+                  <AreaChart data={trendList}>
                     <defs>
                       <linearGradient id="incGrad" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor="#10b981" stopOpacity={0.35} />
@@ -207,20 +233,20 @@ export default function DashboardPage() {
             <GlassCard className="p-5 flex flex-col">
               <h3 className="text-base font-bold">Spending by Category</h3>
               <p className="text-xs text-slate-500 mb-3">Distribution for {monthLabel}</p>
-              {data?.categoryBreakdown?.length ? (
+              {categoryList.length ? (
                 <>
                   <div className="h-48">
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
                         <Pie
-                          data={data.categoryBreakdown.slice(0, 7)}
+                          data={categoryList.slice(0, 7)}
                           dataKey="amount"
                           nameKey="name"
                           innerRadius={52}
                           outerRadius={78}
                           paddingAngle={3}
                         >
-                          {data.categoryBreakdown.slice(0, 7).map((entry, idx) => (
+                          {categoryList.slice(0, 7).map((entry, idx) => (
                             <Cell key={idx} fill={entry.color || '#10b981'} />
                           ))}
                         </Pie>
@@ -232,7 +258,7 @@ export default function DashboardPage() {
                     </ResponsiveContainer>
                   </div>
                   <div className="mt-2 space-y-1.5 max-h-32 overflow-y-auto pr-1">
-                    {data.categoryBreakdown.slice(0, 6).map((c) => (
+                    {categoryList.slice(0, 6).map((c) => (
                       <div key={c.name} className="flex items-center justify-between text-xs">
                         <span className="flex items-center gap-2 truncate">
                           <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
@@ -258,26 +284,29 @@ export default function DashboardPage() {
                 <Link to="/budgets" className="text-xs font-semibold text-emerald-500 hover:underline">View all</Link>
               </div>
               <div className="space-y-4">
-                {(data?.budgetProgress || []).slice(0, 5).map((b) => (
+                {budgetList.slice(0, 5).map((b) => {
+                  const util = b.utilization ?? b.utilizationPercent ?? 0;
+                  return (
                   <div key={b.id}>
                     <div className="flex justify-between text-xs mb-1">
                       <span className="font-semibold truncate pr-2">{b.name}</span>
                       <span className={b.status === 'EXCEEDED' ? 'text-rose-500 font-bold' : b.status === 'WARNING' ? 'text-amber-400 font-bold' : 'text-slate-500'}>
-                        {b.utilization}%
+                        {util}%
                       </span>
                     </div>
                     <div className="h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
                       <div
                         className="h-full rounded-full transition-all duration-700"
                         style={{
-                          width: `${Math.min(100, b.utilization)}%`,
-                          backgroundColor: b.status === 'EXCEEDED' ? '#ef4444' : b.status === 'WARNING' ? '#f59e0b' : (b.color || '#10b981'),
+                          width: `${Math.min(100, util)}%`,
+                          backgroundColor: b.status === 'EXCEEDED' ? '#ef4444' : b.status === 'WARNING' ? '#f59e0b' : (b.color || b.categoryColor || '#10b981'),
                         }}
                       />
                     </div>
                   </div>
-                ))}
-                {!data?.budgetProgress?.length && <p className="text-xs text-slate-400">No budgets set yet.</p>}
+                  );
+                })}
+                {!budgetList.length && <p className="text-xs text-slate-400">No budgets set yet.</p>}
               </div>
             </GlassCard>
 
@@ -292,7 +321,7 @@ export default function DashboardPage() {
                   <div key={t.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 dark:bg-white/[0.03] px-3 py-2.5">
                     <div className="min-w-0">
                       <div className="truncate text-sm font-semibold">{t.title}</div>
-                      <div className="text-[11px] text-slate-500">{t.categoryName} · {t.memberName}</div>
+                      <div className="text-[11px] text-slate-500">{t.categoryName} · {t.familyMemberName || t.memberName || 'Family'}</div>
                     </div>
                     <div className={`text-sm font-bold shrink-0 ${t.type === 'INCOME' ? 'text-emerald-500' : 'text-slate-800 dark:text-slate-200'}`}>
                       {hideAmounts ? '••••' : `${t.type === 'INCOME' ? '+' : '-'}${formatCurrency(t.amount, currency)}`}
@@ -333,20 +362,23 @@ export default function DashboardPage() {
                 <Link to="/savings" className="text-xs font-semibold text-emerald-500 hover:underline">All goals</Link>
               </div>
               <div className="space-y-3.5">
-                {(data?.savingsGoals || []).map((g) => (
+                {(data?.savingsGoals || []).map((g) => {
+                  const pct = g.progress ?? g.progressPercent ?? 0;
+                  return (
                   <div key={g.id}>
                     <div className="flex justify-between text-xs mb-1">
                       <span className="font-semibold">{g.name}</span>
-                      <span className="text-emerald-500 font-bold">{g.progress}%</span>
+                      <span className="text-emerald-500 font-bold">{pct}%</span>
                     </div>
                     <div className="h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
-                      <div className="h-full rounded-full transition-all duration-700" style={{ width: `${g.progress}%`, backgroundColor: g.color || '#10b981' }} />
+                      <div className="h-full rounded-full transition-all duration-700" style={{ width: `${pct}%`, backgroundColor: g.color || '#10b981' }} />
                     </div>
                     <div className="mt-1 text-[10px] text-slate-500">
                       {hideAmounts ? '••••' : `${formatCurrency(g.currentAmount, currency)} / ${formatCurrency(g.targetAmount, currency)}`}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </GlassCard>
 
@@ -354,7 +386,7 @@ export default function DashboardPage() {
               <h3 className="text-base font-bold mb-1">Spending Heatmap</h3>
               <p className="text-xs text-slate-500 mb-4">Daily expense intensity this month</p>
               <div className="grid grid-cols-7 gap-1.5">
-                {(data?.spendingHeatmap || []).map((h) => {
+                {heatList.map((h) => {
                   const ratio = Number(h.amount || 0) / heatMax;
                   const bg = ratio === 0
                     ? 'bg-slate-200/60 dark:bg-white/[0.04]'

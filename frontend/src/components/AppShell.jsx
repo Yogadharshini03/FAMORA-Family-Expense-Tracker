@@ -279,7 +279,7 @@ export default function AppShell() {
                                   onClick={() => {
                                     setSearchOpen(false);
                                     setSearchQuery('');
-                                    navigate(item.route);
+                                    navigate(item.href || item.route || '/dashboard');
                                   }}
                                   className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-sm transition hover:bg-slate-100 dark:hover:bg-white/5"
                                 >

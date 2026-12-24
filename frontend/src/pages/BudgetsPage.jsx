@@ -51,45 +51,52 @@ export default function BudgetsPage() {
       />
 
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {budgets.map((b) => (
+        {budgets.map((b) => {
+          const spent = b.spent ?? b.spentAmount ?? 0;
+          const remaining = b.remaining ?? b.remainingAmount ?? 0;
+          const util = b.utilization ?? b.utilizationPercent ?? 0;
+          const color = b.color || b.categoryColor || '#10b981';
+          const status = b.status || 'ON_TRACK';
+          return (
           <GlassCard key={b.id} hover className="p-5 flex flex-col justify-between">
             <div>
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="text-base font-bold">{b.name}</h3>
-                  <p className="text-xs text-slate-500">{b.categoryName} · {b.periodType}</p>
+                  <p className="text-xs text-slate-500">{b.categoryName || 'Overall Family'} · {b.periodType}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge tone={b.status === 'EXCEEDED' ? 'rose' : b.status === 'WARNING' ? 'amber' : 'emerald'}>
-                    {b.status === 'EXCEEDED' && <AlertTriangle className="h-3 w-3" />}
-                    {b.status.replace('_', ' ')}
+                  <Badge tone={status === 'EXCEEDED' ? 'rose' : status === 'WARNING' ? 'amber' : 'emerald'}>
+                    {status === 'EXCEEDED' && <AlertTriangle className="h-3 w-3" />}
+                    {status.replace('_', ' ')}
                   </Badge>
                   <button onClick={() => handleDelete(b.id)} className="text-slate-400 hover:text-rose-500"><Trash2 className="h-4 w-4" /></button>
                 </div>
               </div>
 
               <div className="mt-5 flex items-baseline justify-between">
-                <span className="text-2xl font-extrabold">{hideAmounts ? '••••' : formatCurrency(b.spent, currency)}</span>
+                <span className="text-2xl font-extrabold">{hideAmounts ? '••••' : formatCurrency(spent, currency)}</span>
                 <span className="text-xs text-slate-500">of {hideAmounts ? '••••' : formatCurrency(b.amountLimit, currency)}</span>
               </div>
               <div className="mt-2.5 h-2.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
                 <div
                   className="h-full rounded-full transition-all duration-700"
                   style={{
-                    width: `${Math.min(100, b.utilization)}%`,
-                    backgroundColor: b.status === 'EXCEEDED' ? '#ef4444' : b.status === 'WARNING' ? '#f59e0b' : (b.color || '#10b981'),
+                    width: `${Math.min(100, util)}%`,
+                    backgroundColor: status === 'EXCEEDED' ? '#ef4444' : status === 'WARNING' ? '#f59e0b' : color,
                   }}
                 />
               </div>
             </div>
             <div className="mt-4 flex justify-between text-xs text-slate-500 border-t border-slate-200/70 dark:border-white/[0.06] pt-3">
-              <span>{b.utilization}% utilized</span>
-              <span className={Number(b.remaining) < 0 ? 'text-rose-500 font-semibold' : 'text-emerald-500 font-semibold'}>
-                {hideAmounts ? '••••' : (Number(b.remaining) < 0 ? `${formatCurrency(Math.abs(b.remaining), currency)} over` : `${formatCurrency(b.remaining, currency)} left`)}
+              <span>{util}% utilized</span>
+              <span className={Number(remaining) < 0 ? 'text-rose-500 font-semibold' : 'text-emerald-500 font-semibold'}>
+                {hideAmounts ? '••••' : (Number(remaining) < 0 ? `${formatCurrency(Math.abs(remaining), currency)} over` : `${formatCurrency(remaining, currency)} left`)}
               </span>
             </div>
           </GlassCard>
-        ))}
+          );
+        })}
       </div>
 
       <Modal open={open} onClose={() => setOpen(false)} title="Create Smart Budget">

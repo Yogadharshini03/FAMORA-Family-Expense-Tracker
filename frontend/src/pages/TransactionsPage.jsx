@@ -10,7 +10,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { api } from '../services/api';
+import { api, resolveAssetUrl } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Badge, EmptyState, GlassCard, Modal, PageHeader } from '../components/ui';
@@ -106,14 +106,28 @@ export default function TransactionsPage() {
     e.preventDefault();
     setSaving(true);
     try {
-      const payload = { ...form, amount: Number(form.amount) };
-      const saved = editing
-        ? await api.put(`/transactions/${editing.id}`, payload)
-        : await api.post('/transactions', payload);
-      if (receiptFile && saved.id) {
+      let receiptUrl = editing?.receiptUrl || null;
+      let receiptFileName = editing?.receiptFileName || null;
+      if (receiptFile) {
         const fd = new FormData();
         fd.append('file', receiptFile);
-        await api.upload(`/transactions/${saved.id}/receipt`, fd);
+        const uploaded = await api.upload('/files/receipts', fd);
+        receiptUrl = uploaded?.url || receiptUrl;
+        receiptFileName = uploaded?.fileName || receiptFile.name;
+      }
+      const payload = {
+        ...form,
+        amount: Number(form.amount),
+        categoryId: form.categoryId ? Number(form.categoryId) : null,
+        familyMemberId: form.familyMemberId ? Number(form.familyMemberId) : null,
+        recurringFrequency: form.isRecurring ? form.frequency : null,
+        receiptUrl,
+        receiptFileName,
+      };
+      if (editing) {
+        await api.put(`/transactions/${editing.id}`, payload);
+      } else {
+        await api.post('/transactions', payload);
       }
       toast.success(editing ? 'Transaction updated!' : 'Transaction added!');
       setModalOpen(false);
@@ -219,7 +233,7 @@ export default function TransactionsPage() {
                         {t.isRecurring && <Repeat className="h-3.5 w-3.5 text-violet-400" title="Recurring" />}
                         {t.isFlaggedUnusual && <AlertTriangle className="h-3.5 w-3.5 text-amber-400" title="Unusual spend detected" />}
                         {t.receiptUrl && (
-                          <a href={t.receiptUrl} target="_blank" rel="noreferrer" className="text-emerald-500" title="View Receipt">
+                          <a href={resolveAssetUrl(t.receiptUrl)} target="_blank" rel="noreferrer" className="text-emerald-500" title="View Receipt">
                             <Paperclip className="h-3.5 w-3.5" />
                           </a>
                         )}
@@ -227,7 +241,7 @@ export default function TransactionsPage() {
                       {t.description && <div className="text-xs text-slate-400 truncate max-w-xs">{t.description}</div>}
                     </td>
                     <td className="px-4 py-3"><Badge tone={t.type === 'INCOME' ? 'emerald' : 'neutral'}>{t.categoryName}</Badge></td>
-                    <td className="px-4 py-3 text-xs font-medium">{t.memberName}</td>
+                    <td className="px-4 py-3 text-xs font-medium">{t.familyMemberName || t.memberName || 'Family'}</td>
                     <td className="px-4 py-3 text-xs text-slate-500">{t.paymentMethod.replace('_', ' ')}</td>
                     <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">{formatDate(t.transactionDate)}</td>
                     <td className={`px-4 py-3 text-right font-bold whitespace-nowrap ${t.type === 'INCOME' ? 'text-emerald-500' : 'text-rose-500'}`}>

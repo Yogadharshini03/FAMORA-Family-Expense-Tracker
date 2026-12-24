@@ -45,14 +45,19 @@ export default function OnboardingPage() {
   const finish = async () => {
     setSaving(true);
     try {
-      await api.post('/onboarding/complete', {
+      await api.post('/auth/onboarding', {
         familyName,
         currency,
         monthlyIncome: Number(monthlyIncome) || 0,
         monthlyBudget: Number(monthlyBudget) || 0,
-        members: members.filter((m) => m.name.trim()),
-        selectedCategories: selectedCats,
-        savingsGoal: { name: goalName, targetAmount: Number(goalTarget) || 0, currentAmount: 0 },
+        members: members
+          .filter((m) => m.name.trim())
+          .map((m) => ({ displayName: m.name.trim(), relationLabel: m.relation || 'Member', email: m.email || null })),
+        goals: goalName.trim() && Number(goalTarget) > 0
+          ? [{ name: goalName.trim(), category: 'Emergency Fund', targetAmount: Number(goalTarget), currentAmount: 0 }]
+          : [],
+        step: 6,
+        completed: true,
       });
       await refreshMe();
       toast.success('Your family workspace is ready!');
