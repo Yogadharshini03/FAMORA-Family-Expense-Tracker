@@ -1,10 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
+import { PiggyBank, Plus, TrendingDown, Wallet } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { Badge, GlassCard, Modal, PageHeader } from '../components/ui';
-import { formatCurrency } from '../utils/format';
+import {
+  BudgetProgressCard,
+  ConfirmDialog,
+  EmptyState,
+  Modal,
+  PageHeader,
+  StatCard,
+} from '../components/ui';
 
 export default function BudgetsPage() {
   const { currency, hideAmounts } = useAuth();
@@ -12,12 +18,13 @@ export default function BudgetsPage() {
   const [budgets, setBudgets] = useState([]);
   const [categories, setCategories] = useState([]);
   const [open, setOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [form, setForm] = useState({ name: '', categoryId: '', amountLimit: '', periodType: 'MONTHLY', alertThresholdPercent: 80, notes: '' });
 
   const load = async () => {
-    const [b, c] = await Promise.all([api.get('/budgets'), api.get('/categories?type=EXPENSE')]);
-    setBudgets(b);
-    setCategories(c);
+    const [b, c] = await Promise.all([api.get('/budgets'), api.get('/categories')]);
+    setBudgets(b || []);
+    setCategories((c || []).filter((x) => x.type === 'EXPENSE'));
   };
 
   useEffect(() => { load().catch((e) => toast.error(e.message)); }, []);
@@ -25,7 +32,11 @@ export default function BudgetsPage() {
   const handleSave = async (e) => {
     e.preventDefault();
     try {
-      await api.post('/budgets', { ...form, amountLimit: Number(form.amountLimit) });
+      await api.post('/budgets', {
+        ...form,
+        categoryId: form.categoryId ? Number(form.categoryId) : null,
+        amountLimit: Number(form.amountLimit),
+      });
       toast.success('Budget created!');
       setOpen(false);
       setForm({ name: '', categoryId: '', amountLimit: '', periodType: 'MONTHLY', alertThresholdPercent: 80, notes: '' });
@@ -35,69 +46,55 @@ export default function BudgetsPage() {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!confirm('Delete this budget?')) return;
-    await api.del(`/budgets/${id}`);
-    toast.success('Budget deleted');
-    load();
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      await api.del(`/budgets/${deleteTarget.id}`);
+      toast.success('Budget deleted');
+      setDeleteTarget(null);
+      load();
+    } catch (err) {
+      toast.error(err.message);
+    }
   };
+
+  const totalLimit = budgets.reduce((s, b) => s + Number(b.amountLimit || 0), 0);
+  const totalSpent = budgets.reduce((s, b) => s + Number(b.spent ?? b.spentAmount ?? 0), 0);
 
   return (
     <div>
       <PageHeader
         title="Smart Budgets"
-        subtitle="Set monthly or category-wise limits and get proactive overspending alerts."
+        subtitle="Set monthly or category-wise limits with proactive overspending warnings."
         actions={<button onClick={() => setOpen(true)} className="btn-primary"><Plus className="h-4 w-4" /> Create Budget</button>}
       />
 
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {budgets.map((b) => {
-          const spent = b.spent ?? b.spentAmount ?? 0;
-          const remaining = b.remaining ?? b.remainingAmount ?? 0;
-          const util = b.utilization ?? b.utilizationPercent ?? 0;
-          const color = b.color || b.categoryColor || '#10b981';
-          const status = b.status || 'ON_TRACK';
-          return (
-          <GlassCard key={b.id} hover className="p-5 flex flex-col justify-between">
-            <div>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-base font-bold">{b.name}</h3>
-                  <p className="text-xs text-slate-500">{b.categoryName || 'Overall Family'} · {b.periodType}</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge tone={status === 'EXCEEDED' ? 'rose' : status === 'WARNING' ? 'amber' : 'emerald'}>
-                    {status === 'EXCEEDED' && <AlertTriangle className="h-3 w-3" />}
-                    {status.replace('_', ' ')}
-                  </Badge>
-                  <button onClick={() => handleDelete(b.id)} className="text-slate-400 hover:text-rose-500"><Trash2 className="h-4 w-4" /></button>
-                </div>
-              </div>
-
-              <div className="mt-5 flex items-baseline justify-between">
-                <span className="text-2xl font-extrabold">{hideAmounts ? '••••' : formatCurrency(spent, currency)}</span>
-                <span className="text-xs text-slate-500">of {hideAmounts ? '••••' : formatCurrency(b.amountLimit, currency)}</span>
-              </div>
-              <div className="mt-2.5 h-2.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-700"
-                  style={{
-                    width: `${Math.min(100, util)}%`,
-                    backgroundColor: status === 'EXCEEDED' ? '#ef4444' : status === 'WARNING' ? '#f59e0b' : color,
-                  }}
-                />
-              </div>
-            </div>
-            <div className="mt-4 flex justify-between text-xs text-slate-500 border-t border-slate-200/70 dark:border-white/[0.06] pt-3">
-              <span>{util}% utilized</span>
-              <span className={Number(remaining) < 0 ? 'text-rose-500 font-semibold' : 'text-emerald-500 font-semibold'}>
-                {hideAmounts ? '••••' : (Number(remaining) < 0 ? `${formatCurrency(Math.abs(remaining), currency)} over` : `${formatCurrency(remaining, currency)} left`)}
-              </span>
-            </div>
-          </GlassCard>
-          );
-        })}
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+        <StatCard label="Total Budgeted" value={totalLimit} currency={currency} hidden={hideAmounts} icon={Wallet} tone="emerald" subtitle={`${budgets.length} active budgets`} />
+        <StatCard label="Total Spent" value={totalSpent} currency={currency} hidden={hideAmounts} icon={TrendingDown} tone="rose" />
+        <StatCard label="Remaining" value={totalLimit - totalSpent} currency={currency} hidden={hideAmounts} icon={PiggyBank} tone="violet" />
       </div>
+
+      {budgets.length === 0 ? (
+        <EmptyState
+          icon={PiggyBank}
+          title="No budgets yet"
+          description="Create your first monthly or category budget to track spending limits."
+          action={<button onClick={() => setOpen(true)} className="btn-primary"><Plus className="h-4 w-4" /> Create Budget</button>}
+        />
+      ) : (
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {budgets.map((b) => (
+            <BudgetProgressCard
+              key={b.id}
+              budget={b}
+              currency={currency}
+              hidden={hideAmounts}
+              onDelete={() => setDeleteTarget(b)}
+            />
+          ))}
+        </div>
+      )}
 
       <Modal open={open} onClose={() => setOpen(false)} title="Create Smart Budget">
         <form onSubmit={handleSave} className="space-y-4">
@@ -129,6 +126,14 @@ export default function BudgetsPage() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+        title="Delete Budget"
+        message={`Are you sure you want to delete "${deleteTarget?.name}"?`}
+      />
     </div>
   );
 }

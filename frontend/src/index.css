@@ -4,65 +4,79 @@
 
 @layer base {
   html {
-    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
     scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    @apply bg-slate-50 text-slate-900 dark:bg-[#050B1B] dark:text-slate-100 transition-colors duration-300;
+    @apply bg-[#F6F8FC] text-slate-900 dark:bg-[#050A18] dark:text-slate-100 transition-colors duration-300;
   }
 
-  /* Custom sleek scrollbar */
+  /* Tabular numerals keep currency columns razor-aligned */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Sleek minimal scrollbars */
   ::-webkit-scrollbar {
-    width: 7px;
-    height: 7px;
+    width: 6px;
+    height: 6px;
   }
   ::-webkit-scrollbar-track {
     @apply bg-transparent;
   }
   ::-webkit-scrollbar-thumb {
-    @apply bg-slate-300 dark:bg-slate-700/70 rounded-full hover:bg-emerald-500/60;
+    @apply rounded-full bg-slate-300/80 dark:bg-slate-700/70 hover:bg-emerald-500/60;
   }
 }
 
 @layer components {
   .glass-card {
-    @apply rounded-2xl border border-slate-200/80 bg-white/85 shadow-sm backdrop-blur-xl
-           dark:border-white/[0.07] dark:bg-[#0B142C]/75 dark:shadow-glass;
+    @apply rounded-2xl border border-slate-200/80 bg-white/90 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.08)] backdrop-blur-xl
+           dark:border-white/[0.07] dark:bg-[#0A1329]/80 dark:shadow-[0_10px_36px_-14px_rgba(0,0,0,0.65)];
   }
 
   .glass-card-hover {
-    @apply glass-card transition-all duration-300 hover:border-emerald-500/35 hover:shadow-lg
-           dark:hover:border-emerald-400/30 dark:hover:bg-[#0E1938]/85;
+    @apply glass-card transition-all duration-200 hover:-translate-y-[1px] hover:border-emerald-500/35 hover:shadow-[0_12px_32px_-12px_rgba(16,185,129,0.18)]
+           dark:hover:border-emerald-400/30 dark:hover:bg-[#0D1834]/90;
+  }
+
+  .hero-balance-card {
+    @apply relative overflow-hidden rounded-3xl border border-white/15 bg-gradient-to-br from-[#0A1633] via-[#0C1D3F] to-[#12163D]
+           text-white shadow-[0_24px_60px_-20px_rgba(16,185,129,0.28)];
   }
 
   .btn-primary {
     @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-500 to-teal-500
-           px-4 py-2.5 text-sm font-semibold text-white shadow-glow-emerald transition-all duration-200
-           hover:from-emerald-400 hover:to-teal-400 hover:scale-[1.01] active:scale-[0.98]
-           disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100;
+           px-4 py-2.5 text-sm font-semibold text-white shadow-[0_8px_20px_-8px_rgba(16,185,129,0.65)]
+           transition-all duration-200 hover:from-emerald-400 hover:to-teal-400 hover:shadow-[0_12px_26px_-8px_rgba(16,185,129,0.75)]
+           active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none;
   }
 
   .btn-purple {
     @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600
-           px-4 py-2.5 text-sm font-semibold text-white shadow-glow-purple transition-all duration-200
-           hover:from-violet-500 hover:to-indigo-500 hover:scale-[1.01] active:scale-[0.98]
-           disabled:opacity-50 disabled:cursor-not-allowed;
+           px-4 py-2.5 text-sm font-semibold text-white shadow-[0_8px_20px_-8px_rgba(139,92,246,0.6)]
+           transition-all duration-200 hover:from-violet-500 hover:to-indigo-500
+           active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed;
   }
 
   .btn-secondary {
     @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700
-           transition-all duration-200 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10;
+           shadow-sm transition-all duration-200 hover:bg-slate-50 hover:border-slate-300
+           dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08] dark:hover:border-white/15
+           active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed;
   }
 
   .input-field {
-    @apply w-full rounded-xl border border-slate-200 bg-white/90 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400
-           outline-none transition-all duration-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20
-           dark:border-white/10 dark:bg-[#070E22]/80 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-emerald-400;
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400
+           outline-none transition-all duration-200 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15
+           dark:border-white/[0.09] dark:bg-[#060C1D]/90 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/15;
   }
 
   .label-text {
-    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400;
+    @apply mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400;
   }
 
   .gradient-text {
@@ -70,18 +84,18 @@
   }
 }
 
-/* Ambient fintech mesh background in dark mode */
+/* Sophisticated ambient fintech mesh */
 .dark .famora-mesh {
   background-image:
-    radial-gradient(at 8% 12%, rgba(16, 185, 129, 0.14) 0px, transparent 42%),
-    radial-gradient(at 88% 8%, rgba(139, 92, 246, 0.16) 0px, transparent 44%),
-    radial-gradient(at 52% 92%, rgba(59, 130, 246, 0.1) 0px, transparent 45%);
+    radial-gradient(60rem 36rem at 4% -6%, rgba(16, 185, 129, 0.12), transparent 60%),
+    radial-gradient(50rem 32rem at 96% 0%, rgba(139, 92, 246, 0.13), transparent 58%),
+    radial-gradient(45rem 30rem at 50% 108%, rgba(20, 184, 166, 0.08), transparent 60%);
 }
 
 .famora-mesh {
   background-image:
-    radial-gradient(at 8% 12%, rgba(16, 185, 129, 0.08) 0px, transparent 42%),
-    radial-gradient(at 88% 8%, rgba(139, 92, 246, 0.08) 0px, transparent 44%);
+    radial-gradient(55rem 32rem at 4% -8%, rgba(16, 185, 129, 0.08), transparent 60%),
+    radial-gradient(45rem 28rem at 96% -4%, rgba(139, 92, 246, 0.07), transparent 58%);
 }
 
 @media print {
@@ -89,7 +103,7 @@
     display: none !important;
   }
   body {
-    background: white !important;
-    color: black !important;
+    background: #fff !important;
+    color: #000 !important;
   }
 }

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDownLeft,
+  ArrowUpRight,
   Paperclip,
   Pencil,
   Plus,
@@ -9,11 +11,20 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  Wallet,
 } from 'lucide-react';
 import { api, resolveAssetUrl } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { Badge, EmptyState, GlassCard, Modal, PageHeader } from '../components/ui';
+import {
+  Badge,
+  ConfirmDialog,
+  EmptyState,
+  GlassCard,
+  Modal,
+  PageHeader,
+  StatCard,
+} from '../components/ui';
 import { formatCurrency, formatDate, PAYMENT_METHODS } from '../utils/format';
 
 const EMPTY_FORM = {
@@ -30,10 +41,13 @@ export default function TransactionsPage() {
   const [categories, setCategories] = useState([]);
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filters, setFilters] = useState({ search: '', type: '', categoryId: '', memberId: '', paymentMethod: '' });
+  const [filters, setFilters] = useState({
+    search: '', type: '', categoryId: '', memberId: '', paymentMethod: '', startDate: '', endDate: '',
+  });
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [receiptFile, setReceiptFile] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -48,9 +62,9 @@ export default function TransactionsPage() {
         api.get('/categories'),
         api.get('/family'),
       ]);
-      setTxs(txList);
-      setCategories(catList);
-      setMembers(fam.members || []);
+      setTxs(txList || []);
+      setCategories(catList || []);
+      setMembers(fam?.members || []);
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -58,12 +72,9 @@ export default function TransactionsPage() {
     }
   };
 
-  useEffect(() => { load(); }, [filters.type, filters.categoryId, filters.memberId, filters.paymentMethod]);
-
-  const handleSearch = (e) => {
-    e.preventDefault();
+  useEffect(() => {
     load();
-  };
+  }, [filters.type, filters.categoryId, filters.memberId, filters.paymentMethod, filters.startDate, filters.endDate]);
 
   const openCreate = (type = 'EXPENSE') => {
     setEditing(null);
@@ -95,9 +106,9 @@ export default function TransactionsPage() {
     if (!form.title.trim()) return;
     try {
       const res = await api.get(`/transactions/suggest-category?title=${encodeURIComponent(form.title)}`);
-      if (res.categoryId) {
-        setForm((f) => ({ ...f, categoryId: res.categoryId, type: res.type || f.type }));
-        toast.info(`Suggested category: ${res.categoryName}`);
+      if (res?.id || res?.categoryId) {
+        setForm((f) => ({ ...f, categoryId: res.id || res.categoryId, type: res.type || f.type }));
+        toast.info(`Suggested category: ${res.name || res.categoryName}`);
       }
     } catch {}
   };
@@ -139,11 +150,12 @@ export default function TransactionsPage() {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!confirm('Delete this transaction?')) return;
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
     try {
-      await api.del(`/transactions/${id}`);
+      await api.del(`/transactions/${deleteTarget.id}`);
       toast.success('Transaction deleted');
+      setDeleteTarget(null);
       load();
     } catch (err) {
       toast.error(err.message);
@@ -157,7 +169,7 @@ export default function TransactionsPage() {
     <div>
       <PageHeader
         title="Transactions"
-        subtitle="Track every rupee earned and spent across your family."
+        subtitle="Full ledger with smart categorization, receipt attachments, and date filtering."
         actions={
           <>
             <button onClick={() => openCreate('INCOME')} className="btn-secondary text-emerald-500">
@@ -170,17 +182,17 @@ export default function TransactionsPage() {
         }
       />
 
-      {/* Summary strip */}
+      {/* Summary Cards */}
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
-        <GlassCard className="p-4"><div className="text-xs text-slate-500">Total Income</div><div className="mt-1 text-xl font-extrabold text-emerald-500">{hideAmounts ? '••••' : formatCurrency(totalInc, currency)}</div></GlassCard>
-        <GlassCard className="p-4"><div className="text-xs text-slate-500">Total Expenses</div><div className="mt-1 text-xl font-extrabold text-rose-500">{hideAmounts ? '••••' : formatCurrency(totalExp, currency)}</div></GlassCard>
-        <GlassCard className="p-4"><div className="text-xs text-slate-500">Net Cashflow</div><div className="mt-1 text-xl font-extrabold">{hideAmounts ? '••••' : formatCurrency(totalInc - totalExp, currency)}</div></GlassCard>
+        <StatCard label="Total Income" value={totalInc} currency={currency} hidden={hideAmounts} icon={ArrowDownLeft} tone="emerald" />
+        <StatCard label="Total Expenses" value={totalExp} currency={currency} hidden={hideAmounts} icon={ArrowUpRight} tone="rose" />
+        <StatCard label="Net Cashflow" value={totalInc - totalExp} currency={currency} hidden={hideAmounts} icon={Wallet} tone="violet" subtitle={`${txs.length} transactions`} />
       </div>
 
       {/* Filters */}
       <GlassCard className="mb-5 p-4">
-        <form onSubmit={handleSearch} className="grid gap-3 md:grid-cols-6">
-          <div className="relative md:col-span-2">
+        <form onSubmit={(e) => { e.preventDefault(); load(); }} className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
+          <div className="relative xl:col-span-2">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input className="input-field pl-9" placeholder="Search title, category..." value={filters.search} onChange={(e) => setFilters({ ...filters, search: e.target.value })} />
           </div>
@@ -201,61 +213,95 @@ export default function TransactionsPage() {
             <option value="">All Methods</option>
             {PAYMENT_METHODS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
           </select>
+          <input type="date" className="input-field xl:col-span-2" value={filters.startDate} onChange={(e) => setFilters({ ...filters, startDate: e.target.value })} title="From date" />
+          <input type="date" className="input-field xl:col-span-2" value={filters.endDate} onChange={(e) => setFilters({ ...filters, endDate: e.target.value })} title="To date" />
+          <button type="button" onClick={() => setFilters({ search: '', type: '', categoryId: '', memberId: '', paymentMethod: '', startDate: '', endDate: '' })} className="btn-secondary xl:col-span-2 text-xs">
+            Reset Filters
+          </button>
         </form>
       </GlassCard>
 
-      {/* Table */}
+      {/* Desktop Table & Mobile Cards */}
       <GlassCard className="overflow-hidden">
         {txs.length === 0 && !loading ? (
           <div className="p-6">
-            <EmptyState title="No transactions found" description="Try adjusting your filters or add your first income/expense entry." action={<button onClick={() => openCreate('EXPENSE')} className="btn-primary"><Plus className="h-4 w-4" /> Add Transaction</button>} />
+            <EmptyState
+              title="No transactions found"
+              description="Try adjusting your filters or record your first income/expense entry."
+              action={<button onClick={() => openCreate('EXPENSE')} className="btn-primary"><Plus className="h-4 w-4" /> Add Transaction</button>}
+            />
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 dark:border-white/[0.06] bg-slate-50/70 dark:bg-white/[0.02] text-[11px] uppercase tracking-wider text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">Transaction</th>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">Member</th>
-                  <th className="px-4 py-3">Method</th>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3 text-right">Amount</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200/70 dark:divide-white/[0.05]">
-                {txs.map((t) => (
-                  <tr key={t.id} className="hover:bg-slate-50/70 dark:hover:bg-white/[0.02] transition">
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-slate-900 dark:text-white">{t.title}</span>
-                        {t.isRecurring && <Repeat className="h-3.5 w-3.5 text-violet-400" title="Recurring" />}
-                        {t.isFlaggedUnusual && <AlertTriangle className="h-3.5 w-3.5 text-amber-400" title="Unusual spend detected" />}
-                        {t.receiptUrl && (
-                          <a href={resolveAssetUrl(t.receiptUrl)} target="_blank" rel="noreferrer" className="text-emerald-500" title="View Receipt">
-                            <Paperclip className="h-3.5 w-3.5" />
-                          </a>
-                        )}
-                      </div>
-                      {t.description && <div className="text-xs text-slate-400 truncate max-w-xs">{t.description}</div>}
-                    </td>
-                    <td className="px-4 py-3"><Badge tone={t.type === 'INCOME' ? 'emerald' : 'neutral'}>{t.categoryName}</Badge></td>
-                    <td className="px-4 py-3 text-xs font-medium">{t.familyMemberName || t.memberName || 'Family'}</td>
-                    <td className="px-4 py-3 text-xs text-slate-500">{t.paymentMethod.replace('_', ' ')}</td>
-                    <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">{formatDate(t.transactionDate)}</td>
-                    <td className={`px-4 py-3 text-right font-bold whitespace-nowrap ${t.type === 'INCOME' ? 'text-emerald-500' : 'text-rose-500'}`}>
-                      {hideAmounts ? '••••' : `${t.type === 'INCOME' ? '+' : '-'}${formatCurrency(t.amount, currency)}`}
-                    </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <button onClick={() => openEdit(t)} className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-emerald-400"><Pencil className="h-4 w-4" /></button>
-                      <button onClick={() => handleDelete(t.id)} className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/10 hover:text-rose-500"><Trash2 className="h-4 w-4" /></button>
-                    </td>
+          <>
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-200 bg-slate-50/70 text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:border-white/[0.06] dark:bg-white/[0.02]">
+                  <tr>
+                    <th className="px-5 py-3.5">Transaction</th>
+                    <th className="px-4 py-3.5">Category</th>
+                    <th className="px-4 py-3.5">Member</th>
+                    <th className="px-4 py-3.5">Method</th>
+                    <th className="px-4 py-3.5">Date</th>
+                    <th className="px-4 py-3.5 text-right">Amount</th>
+                    <th className="px-5 py-3.5 text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-200/60 dark:divide-white/[0.04]">
+                  {txs.map((t) => (
+                    <tr key={t.id} className="transition hover:bg-slate-50/80 dark:hover:bg-white/[0.02]">
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-slate-900 dark:text-white">{t.title}</span>
+                          {t.isRecurring && <Repeat className="h-3.5 w-3.5 text-violet-400" title="Recurring" />}
+                          {t.isFlaggedUnusual && <AlertTriangle className="h-3.5 w-3.5 text-amber-400" title="Unusual spend" />}
+                          {t.receiptUrl && (
+                            <a href={resolveAssetUrl(t.receiptUrl)} target="_blank" rel="noreferrer" className="text-emerald-500 hover:text-emerald-400" title="View Receipt">
+                              <Paperclip className="h-3.5 w-3.5" />
+                            </a>
+                          )}
+                        </div>
+                        {t.description && <div className="truncate max-w-xs text-xs text-slate-400">{t.description}</div>}
+                      </td>
+                      <td className="px-4 py-3.5"><Badge tone={t.type === 'INCOME' ? 'emerald' : 'neutral'}>{t.categoryName || 'General'}</Badge></td>
+                      <td className="px-4 py-3.5 text-xs font-medium">{t.familyMemberName || t.memberName || 'Family'}</td>
+                      <td className="px-4 py-3.5 text-xs text-slate-500">{(t.paymentMethod || '').replace('_', ' ')}</td>
+                      <td className="px-4 py-3.5 text-xs text-slate-500 whitespace-nowrap">{formatDate(t.transactionDate)}</td>
+                      <td className={`px-4 py-3.5 text-right font-bold tabular-nums whitespace-nowrap ${t.type === 'INCOME' ? 'text-emerald-500' : 'text-rose-500'}`}>
+                        {hideAmounts ? '••••' : `${t.type === 'INCOME' ? '+' : '-'}${formatCurrency(t.amount, currency)}`}
+                      </td>
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        <button onClick={() => openEdit(t)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-500 dark:hover:bg-white/10"><Pencil className="h-4 w-4" /></button>
+                        <button onClick={() => setDeleteTarget(t)} className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/10 hover:text-rose-500"><Trash2 className="h-4 w-4" /></button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Transaction Cards */}
+            <div className="md:hidden divide-y divide-slate-200/60 dark:divide-white/[0.05]">
+              {txs.map((t) => (
+                <div key={t.id} className="p-4 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-sm truncate">{t.title}</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">{t.categoryName || 'General'} · {formatDate(t.transactionDate)}</div>
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <button onClick={() => openEdit(t)} className="text-[11px] font-semibold text-emerald-500">Edit</button>
+                      <button onClick={() => setDeleteTarget(t)} className="text-[11px] font-semibold text-rose-500">Delete</button>
+                      {t.receiptUrl && (
+                        <a href={resolveAssetUrl(t.receiptUrl)} target="_blank" rel="noreferrer" className="text-[11px] font-semibold text-violet-400">Receipt</a>
+                      )}
+                    </div>
+                  </div>
+                  <div className={`text-sm font-extrabold tabular-nums shrink-0 ${t.type === 'INCOME' ? 'text-emerald-500' : 'text-rose-500'}`}>
+                    {hideAmounts ? '••••' : `${t.type === 'INCOME' ? '+' : '-'}${formatCurrency(t.amount, currency)}`}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
         )}
       </GlassCard>
 
@@ -283,7 +329,7 @@ export default function TransactionsPage() {
             <div className="sm:col-span-2">
               <div className="flex items-center justify-between">
                 <label className="label-text">Title</label>
-                <button type="button" onClick={suggestCat} className="text-[11px] font-semibold text-violet-400 hover:underline flex items-center gap-1">
+                <button type="button" onClick={suggestCat} className="flex items-center gap-1 text-[11px] font-semibold text-violet-400 hover:underline">
                   <Sparkles className="h-3 w-3" /> Smart Suggest Category
                 </button>
               </div>
@@ -321,7 +367,7 @@ export default function TransactionsPage() {
               <label className="label-text">Receipt Attachment</label>
               <label className="input-field flex items-center gap-2 cursor-pointer text-xs">
                 <Upload className="h-4 w-4 text-emerald-500" />
-                <span className="truncate">{receiptFile ? receiptFile.name : 'Upload PNG/JPG/PDF'}</span>
+                <span className="truncate">{receiptFile ? receiptFile.name : editing?.receiptFileName || 'Upload PNG/JPG/PDF'}</span>
                 <input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" className="hidden" onChange={(e) => setReceiptFile(e.target.files?.[0] || null)} />
               </label>
             </div>
@@ -351,6 +397,14 @@ export default function TransactionsPage() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+        title="Delete Transaction"
+        message={`Are you sure you want to permanently delete "${deleteTarget?.title}"?`}
+      />
     </div>
   );
 }
